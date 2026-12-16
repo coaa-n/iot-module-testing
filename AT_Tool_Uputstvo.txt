@@ -1,0 +1,23 @@
+IoT Serial Test Tool - dodatak za IoT-Monitor-Testing
+
+1. Kopiraj serial_tool.py i Pokreni_AT_Tool.bat u postojeci folder IoT-Monitor-Testing,
+   pored at_client.py i test_module.py. Ne mijenjaj firmware ili originalne fajlove.
+2. Zatvori Arduino Serial Monitor i druge serijske terminale. IoT Monitor broker ostaje aktivan.
+3. Dvoklik na Pokreni_AT_Tool.bat ili iz PowerShell-a:
+   .\.venv\Scripts\python.exe serial_tool.py
+4. Izaberi COM4 (ili trenutni port), 115200, Connect. Posalji AT i druge komande.
+   Manualni terminal prikazuje odgovor i trajanje, ali ne donosi PASS/FAIL odluku.
+   Prikazuje odgovore na komande, ne kontinuirani prijem asinhronih UART poruka.
+5. Automated tests: Run all tests. Ako je manualna veza otvorena, alat je prvo zatvara.
+   Ako zelis i MQTT end-to-end test, oznaci Verify MQTT delivery i unesi broker (npr. 127.0.0.1)
+   i port 1884. Broker mora biti dostupan i ESP32 povezan na njega, Deep Sleep iskljucen.
+6. Open HTML report / Open UART log otvaraju rezultate iz postojecih pytest testova.
+   reports/report.html i reports/uart.log se zamjenjuju pri novom testiranju.
+   reports/manual_uart.log se dopunjava pri rucnom slanju. Clear view ne brise datoteku.
+   Save view cuva trenutno prikazane poruke u odabranu datoteku.
+7. Nakon automatskih testova, klikni Connect da ponovo koristis manualni terminal.
+
+Ne zahtijeva nove Python biblioteke u odnosu na postojeci projekat. Tkinter je dio
+standardne Windows instalacije Python-a (opcija Tcl/Tk). Ako nije instaliran, dodaj ga.
+Manualni terminal koristi ATClient iz at_client.py, dok automatski testovi pokrecu
+postojeci pytest kao odvojen proces. Nema novih AT komandi ni izmjena firmware-a.
