@@ -1,123 +1,205 @@
-# IoT Monitor – Embedded Software Testing
+# IoT Monitor | Embedded Software Testing
 
-A small, independent testing extension to an ESP32-based IoT monitoring project. It demonstrates manual AT command testing, automated hardware tests using Python and pytest, and MQTT integration testing.
+A hardware-based testing extension to an ESP32 IoT monitoring system. The project demonstrates manual AT command testing, Python test automation, firmware validation and end-to-end MQTT communication using a physical ESP32 with an SHT3x temperature and humidity sensor.
+
+![Python](https://img.shields.io/badge/Python-3.13-3776AB)
+![ESP32](https://img.shields.io/badge/Hardware-ESP32-E7352C)
+![pytest](https://img.shields.io/badge/Testing-pytest-0A9EDC)
+![Hardware test run](https://img.shields.io/badge/Hardware%20tests-14%2F14%20passed-2E7D32)
+
+## Test results
+
+**14 of 14 hardware tests passed** in the recorded run on December 16, 2026 (pytest console: 0.38 s). The suite was executed from the desktop test tool on a physical ESP32, with MQTT delivery verification enabled.
+
+| Passed | Failed | Skipped |
+| :---: | :---: | :---: |
+| 14 | 0 | 0 |
+
+| Test coverage | Verification |
+| --- | --- |
+| UART communication | AT response and device identification |
+| Firmware | Expected firmware version |
+| SHT3x sensor | Temperature and humidity value ranges |
+| Wi-Fi | Connection status, IP address and RSSI |
+| MQTT | Connection status and independent delivery check |
+| Configuration | Interval update, readback and restoration |
+| Negative testing | Unknown command and invalid interval values; unchanged device state |
+
+The suite includes eight functional hardware tests, five parameterized negative tests and one MQTT delivery test. Four additional Python unit tests exercise response parsing with a fake serial transport. Sensor checks validate plausible ranges, not measurement accuracy or calibration. The badge above describes a recorded hardware run, not a live CI status.
 
 ## Demo
 
-### Hardware
-![Hardware setup](assets/images/hardware.jpg)
+### Automated testing
 
-### Manual AT testing
-![Manual AT terminal](assets/images/manual-terminal.png)
+![Automated test execution](assets/images/automated-tests.png)
 
-### Automated test execution
-![Automated tests](assets/images/automated-tests.png)
+### Manual AT terminal
+
+![Manual AT commands](assets/images/manual-terminal.png)
 
 ### HTML test report
-![HTML report](assets/images/test-report.png)
+
+The generated pytest-html report records individual results and execution times.
+
+![HTML report showing 14 passing hardware tests](assets/images/test-report.png)
+
+### Hardware setup
+
+<p align="center">
+  <img src="assets/images/hardware.jpg" alt="ESP32 development board with SHT3x sensor connected through USB" width="340">
+</p>
+
+Device under test (DUT): ESP32 development board, SHT3x sensor over I2C, and USB-to-UART connection to the host PC.
+
+*Screenshots are from actual device testing. The hardware identifier and local filesystem path are redacted for privacy; test results are unchanged.*
 
 ## Features
 
-- Custom AT command interface over USB/UART on ESP32.
-- Independent Tkinter serial test tool for manual commands and automated test execution.
-- Functional, negative and out-of-range input tests; validation of device state after invalid commands.
-- HTML test reports, optional JUnit XML and UART communication logs.
-- Optional MQTT end-to-end test using a separate subscriber and unique payload.
+- Custom AT command interface implemented in ESP32 firmware (C++).
+- Manual serial testing with a Tkinter desktop tool.
+- Reusable Python AT client with response parsing and timeouts.
+- Automated hardware validation using pytest, including negative and out-of-range input tests.
+- UART communication logs, HTML reports and optional JUnit XML output.
+- MQTT end-to-end validation using a separate subscriber and a unique test payload.
+
+## System architecture
 
 ```mermaid
 flowchart LR
-    GUI[Serial Test Tool] --> AT[Python AT client]
-    GUI --> PT[pytest]
+    GUI[Python desktop tool] --> AT[AT client / pySerial]
+    GUI --> PT[pytest suite]
     PT --> AT
     AT <-->|USB / UART| ESP[ESP32 + SHT3x]
-    ESP -->|Wi-Fi / MQTT| B[MQTT broker]
-    B -->|Test payload| PT
-    PT --> R[Test reports]
+    ESP -->|Wi-Fi / MQTT publish| B[Local MQTT broker]
+    B -->|MQTT subscriber| PT
+    PT --> R[HTML report / UART log]
 ```
 
-The test firmware is a separate copy based on an archived October 2026 version of the monitoring project; the original diploma files are unchanged. The AT interface is custom, not an implementation of a commercial modem or of the full 3GPP standard. No cellular, GNSS or RF testing is claimed.
+The firmware is a separate test version of the original IoT Monitor project. Its AT interface is a custom demonstration protocol, not a complete 3GPP or commercial modem command implementation.
 
-## 1. Firmware (manual setup)
-Use a spare ESP32 with SHT3x (SDA 21, SCL 22, I2C address 0x44). Back up your actual firmware and settings first. Flashing replaces the running program on that board; do not erase flash. The copy uses the original Preferences namespace, so existing configuration and original configuration features remain accessible and can still change settings. Do not attach a test board with a duplicate node ID or static IP to your production/demo network. Use a dedicated test node. Keep deep sleep disabled using the existing IoT Monitor UI/configuration, before testing. Start desktop broker (1884), configure Wi-Fi and broker as in original firmware. Open `firmware/IoT_Monitor_AT/IoT_Monitor_AT.ino` in Arduino IDE, select your actual ESP32 board and install original dependencies (ESP32 board core, PubSubClient, Adafruit SHT31 and its dependencies). Compile before upload. The AT header is included automatically. Firmware compilation and manual AT communication were verified on the test board. Use an isolated lab network: the legacy setup portal uses a fixed demo access-point password, and the MQTT test uses unauthenticated local communication. This is not production security configuration.
+## AT command reference
 
-## 2. Manual testing (IoT Serial Test Tool or Arduino Serial Monitor)
-115200 baud, 8 data bits, no parity, 1 stop bit, no flow control. Use CRLF or LF. Wait until device has booted and is in normal operation. Send one command at a time; close the port before running Python. Existing diagnostic output may appear among responses. AT is serviced in the main loop, boot menu, setup portal and MQTT retry loop; blocking connection attempts can delay responses. Deep sleep and the blocking legacy configuration menu cannot service AT commands.
+| Command | Purpose |
+| --- | --- |
+| `AT` | Check communication |
+| `ATI` | Read device identity |
+| `AT+GMR` | Read firmware version |
+| `AT+WIFI?` | Check Wi-Fi status |
+| `AT+IP?` | Read IP address |
+| `AT+RSSI?` | Read Wi-Fi RSSI in dBm |
+| `AT+MQTT?` | Check MQTT connection |
+| `AT+MQTTPUB=hello` | Publish an alphanumeric test payload |
+| `AT+TEMP?` | Read temperature in °C |
+| `AT+HUM?` | Read relative humidity in % |
+| `AT+INTERVAL?` | Read measurement interval |
+| `AT+INTERVAL=10` | Set interval to 10 seconds (RAM only; 1–3600 s) |
+| `AT+SLEEP?` | Read Deep Sleep setting |
+| `AT+RST` | Restart the device (manual only) |
+| `AT+INVALID` | Unsupported command; expected `ERROR` |
 
-| Command | Expected response |
-|---|---|
-| AT | OK |
-| ATI | +ID: IoT Monitor ESP32 / OK |
-| AT+GMR | +GMR: AT-demo-1.0 / OK |
-| AT+WIFI? | +WIFI: CONNECTED or DISCONNECTED / OK |
-| AT+IP? | +IP: address / OK |
-| AT+RSSI? | +RSSI: dBm / OK, ERROR if disconnected |
-| AT+MQTT? | +MQTT: CONNECTED or DISCONNECTED / OK |
-| AT+TEMP? | +TEMP: Celsius / OK, ERROR on invalid reading |
-| AT+HUM? | +HUM: percent / OK, ERROR on invalid reading |
-| AT+INTERVAL? | +INTERVAL: seconds / OK |
-| AT+INTERVAL=10 | OK, RAM only, valid range 1–3600 s |
-| AT+INTERVAL=-5 | ERROR |
-| AT+SLEEP? | +SLEEP: 0 or 1 / OK |
-| AT+MQTTPUB=hello | OK if publish accepted locally; topic iotmonitor/test/echo |
-| AT+RST | OK then reboot (manual only) |
+Example of a successful configuration test:
 
-AT+RSSI? is Wi-Fi RSSI, not cellular AT+CSQ. Sensor range tests are plausibility checks, not calibration. Sleep is query-only to avoid losing UART access. Interval changes do not persist or update desktop metadata. No automatic restart test.
+```text
+TX: AT+INTERVAL=10
+RX: OK
+TX: AT+INTERVAL?
+RX: +INTERVAL: 10
+RX: OK
+```
 
-## 3. Python (Windows PowerShell, Python 3.10+)
-Open PowerShell inside this extracted folder:
+A negative test passes when an invalid command returns the expected `ERROR` and the previous configuration remains unchanged. The automated interval test restores the original setting after its check.
+
+## Technologies
+
+| Component | Technology |
+| --- | --- |
+| Embedded firmware | ESP32, Arduino C++ |
+| Sensor interface | I2C, SHT3x |
+| Device communication | UART / USB, AT commands, pySerial |
+| Networking | Wi-Fi, MQTT, PubSubClient, paho-mqtt |
+| Test automation | Python, pytest, pytest-html |
+| Desktop interface | Tkinter |
+| Version control | Git, GitHub |
+
+## Getting started
+
+### 1. Hardware and firmware
+
+- ESP32 development board with an SHT3x sensor (I2C address `0x44`; SDA GPIO 21, SCL GPIO 22).
+- Arduino IDE with the ESP32 board package, PubSubClient and Adafruit SHT31 library (including dependencies).
+- Local Wi-Fi network and running MQTT broker (default port `1884`).
+
+Open `firmware/IoT_Monitor_AT/IoT_Monitor_AT.ino`, select your actual board, compile and upload to a dedicated test device. Configure the device to use your Wi-Fi and broker through the existing IoT Monitor setup. Keep Deep Sleep disabled during tests.
+
+Back up your original firmware and settings before flashing. The test copy uses the original Preferences namespace; flashing changes the running firmware and existing configuration mechanisms can change saved settings. Avoid duplicate node IDs or static IP addresses. Use an isolated lab network: the legacy setup portal uses a fixed demonstration AP password, and the MQTT test uses unauthenticated local communication.
+
+### 2. Python environment (Windows PowerShell)
+
 ```powershell
+git clone https://github.com/coaa-n/iot-module-testing.git
+cd iot-module-testing
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m serial.tools.list_ports -v
-.\.venv\Scripts\python.exe -m pytest test_at_client.py -v
 ```
-With ESP32 running and other serial terminals closed, replace COM5 with the actual port and 192.168.0.100 with the actual broker PC IP:
-```powershell
-mkdir reports -ErrorAction SilentlyContinue
-.\.venv\Scripts\python.exe -m pytest test_module.py -v --port COM5 --broker 192.168.0.100 --html=reports/report.html --self-contained-html --junitxml=reports/results.xml
-```
-Omit --broker to skip end-to-end MQTT. The broker must allow an unauthenticated LAN test subscriber; no credentials or TLS are implemented in this small demo. Opening COM can reset some boards; if needed allow boot to complete before running (or rerun after the board is ready). A command timeout aborts hardware tests because late responses could be attributed to the wrong command. UART logs can include existing device diagnostics; review logs and firmware for secrets before sharing publicly.
 
-## 4. Desktop test tool
-
-After installing the Python dependencies, launch the GUI on Windows:
+### 3. Launch the desktop tool
 
 ```powershell
 .\.venv\Scripts\python.exe serial_tool.py
 ```
 
-Alternatively, double-click `Pokreni_AT_Tool.bat`.
+Alternatively, run `Pokreni_AT_Tool.bat`.
 
-- **Manual AT terminal:** select the serial port and 115200 baud, connect, and send commands. Inspect responses and elapsed times. The tester determines PASS or FAIL. The terminal displays command responses, not continuous unsolicited UART messages.
-- **Automated tests:** run the existing pytest suite. The GUI releases its manual serial connection before launching pytest. To include MQTT delivery, enable verification and enter the broker host and port (1884 by default).
-- **Reports:** open the generated HTML report and UART log from the GUI. Reconnect after automated testing to resume manual commands.
+- **Manual AT terminal:** choose the correct COM port and 115200 baud (8N1, no flow control, CRLF), connect and send a command.
+- **Automated tests:** enable MQTT delivery verification and provide the broker address and port if required. Select **Run all tests**. The GUI releases its manual serial connection before starting pytest.
+- **Reports:** open the HTML report or UART log from the automated tests tab. Reconnect to resume manual commands.
 
-## 5. Project structure
+Close other serial tools before testing. The manual terminal displays command responses rather than continuously monitoring all unsolicited UART messages.
 
-| File | Purpose |
-|---|---|
-| `firmware/IoT_Monitor_AT/` | ESP32 firmware and custom AT interface |
-| `at_client.py` | Serial transport and response parsing |
-| `serial_tool.py` | Tkinter interface |
-| `test_module.py` | Hardware test suite |
-| `test_at_client.py` | Unit tests using fake serial transport |
-| `conftest.py` | pytest options and device fixture |
-| `Test_Plan.md` | Test scope and expected outcomes |
-| `Bug_Report.md` | Illustrative defect report and observed setup issue |
-| `requirements.txt` | Python dependencies |
+### 4. Run tests from the command line
 
-## 6. Learning order
-Read AT_Interface.h (command dispatch), at_client.py (OOP, framing, timeout), test_module.py (assertions, fixtures, negative tests, independent MQTT subscriber), then test_at_client.py (fake serial transport). `OK` is a command result, not automatically a test PASS. `ERROR` is expected for negative tests. MQTT delivery uses a unique token on a dedicated topic, separate from normal sensor telemetry.
+Unit tests (no device required):
 
-## Verification status
+```powershell
+.\.venv\Scripts\python.exe -m pytest test_at_client.py -v
+```
 
-| Check | Result |
-|---|---|
-| ESP32 firmware compilation | Successful |
-| Manual AT communication on ESP32 | Successful, reported by the project owner |
-| Python unit tests with fake serial transport | 4 passed in development |
-| Hardware pytest run, 16 December 2026 | 14 passed, 0 skipped, 0 failed (0.38 s) |
-| MQTT end-to-end delivery | Passed in the reported hardware run |
-| GUI hardware validation | GUI-launched hardware test suite: 14 passed (reported by project owner); manual GUI checks not separately documented |
+Hardware tests, including MQTT delivery:
 
-The 14 passing hardware tests cover UART, device identification, firmware version, sensor value ranges, Wi-Fi and MQTT status, interval updates, invalid inputs, and end-to-end MQTT delivery. The result was reported by the project owner; raw logs were not independently reviewed. A passing test is evidence of the specified check, not proof of complete device correctness. Generated reports and raw UART logs are excluded from version control because they may include local or sensitive information.
+```powershell
+New-Item -ItemType Directory -Force reports | Out-Null
+.\.venv\Scripts\python.exe -m pytest test_module.py -v --port COM4 --broker 127.0.0.1 --mqtt-port 1884 --html=reports/report.html --self-contained-html
+```
+
+Replace `COM4` with the actual port and `127.0.0.1` with your broker address if the broker runs elsewhere. Omit `--broker` to skip the MQTT delivery test. The device must be awake and connected to the intended broker. The test subscriber waits for subscription acknowledgement and verifies a matching unique, non-retained payload on `iotmonitor/test/echo`.
+
+Generated reports and logs are stored locally under `reports/` and excluded from Git.
+
+## Project structure
+
+```text
+iot-module-testing/
+├── assets/images/              # Hardware and demonstration screenshots
+├── firmware/IoT_Monitor_AT/    # ESP32 firmware and AT interface
+├── at_client.py                # UART transport and AT response handling
+├── serial_tool.py              # Tkinter desktop application
+├── test_module.py              # Hardware and MQTT tests
+├── test_at_client.py           # Unit tests using fake serial transport
+├── conftest.py                 # pytest fixtures and CLI options
+├── requirements.txt           # Python dependencies
+├── Pokreni_AT_Tool.bat         # Windows launcher
+├── AT_Tool_Uputstvo.txt        # Desktop tool instructions
+├── Test_Plan.md                # Test plan
+├── Bug_Report.md               # Bug reporting example and setup issue
+└── README.md
+```
+
+## Test documentation
+
+- [Test plan](Test_Plan.md) — test cases and expected results.
+- [Bug report](Bug_Report.md) — defect reporting example and observed serial-port setup issue.
+
+## Scope and limitations
+
+This is an educational, independent portfolio project focused on embedded software testing. The original monitoring project remains separate. It does not implement cellular, SIM/eSIM, GNSS or RF validation, and it is not intended as production firmware. The reported passing tests establish the specified checks under the tested conditions, not complete device correctness. The MQTT test uses local, unauthenticated communication; TLS and credential management are outside the current scope. Deep Sleep is query-only in the AT interface; the automatic suite does not test sleep or reboot behavior.
