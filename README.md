@@ -2,6 +2,20 @@
 
 A small, independent testing extension to an ESP32-based IoT monitoring project. It demonstrates manual AT command testing, automated hardware tests using Python and pytest, and MQTT integration testing.
 
+## Demo
+
+### Hardware
+![Hardware setup](assets/images/hardware.jpg)
+
+### Manual AT testing
+![Manual AT terminal](assets/images/manual-terminal.png)
+
+### Automated test execution
+![Automated tests](assets/images/automated-tests.png)
+
+### HTML test report
+![HTML report](assets/images/test-report.png)
+
 ## Features
 
 - Custom AT command interface over USB/UART on ESP32.
