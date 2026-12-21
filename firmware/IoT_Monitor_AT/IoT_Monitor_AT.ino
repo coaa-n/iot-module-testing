@@ -31,7 +31,7 @@ String brokerIp = "";
 String nodeId = "node1";
 
 String staticIpStr = "192.168.0.201";
-q
+
 // true = DHCP (ruter dodeljuje IP); false = rucna/staticna IP.
 // Za vec konfigurisane uredjaje cuvamo stari rezim dok se ne ukljuci DHCP.
 bool dhcpEnabled = false;
